@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "mobapp",
+    "slug": "mobapp",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "mobapp",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/1.jpg",
+        "backgroundColor": "#ffffff"
+      },
+      "edgeToEdgeEnabled": true,
+      "package": "com.anonymous.mobapp"
+    },
+    "web": {
+      "bundler": "metro",
+      "favicon": "./assets/images/2.jpg"
+    },
+    "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/cantinalogo.jpg",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#ffffff"
+        }
+      ],
+      "expo-maps"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "6db6e645-5bb5-47ef-9395-09f1000b74db"
+      }
+    }
+  }
+}
