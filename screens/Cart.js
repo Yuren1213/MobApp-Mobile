@@ -25,29 +25,28 @@ const Cart = () => {
 
   // Load cart from AsyncStorage when screen focuses
   useFocusEffect(
-  useCallback(() => {
-    const loadCart = async () => {
-      try {
-        const storedCart = await AsyncStorage.getItem("cart");
-        if (storedCart) {
-          const parsedCart = JSON.parse(storedCart).map(item => ({
-            ...item,
-            quantity: Number(item.quantity) || 1, // ✅ Ensure it's a number
-          }));
-          setCartItems(parsedCart);
-          setSelectedItems(new Array(parsedCart.length).fill(false));
-        } else {
-          setCartItems([]);
-          setSelectedItems([]);
+    useCallback(() => {
+      const loadCart = async () => {
+        try {
+          const storedCart = await AsyncStorage.getItem("cart");
+          if (storedCart) {
+            const parsedCart = JSON.parse(storedCart).map(item => ({
+              ...item,
+              quantity: Number(item.quantity) || 1,
+            }));
+            setCartItems(parsedCart);
+            setSelectedItems(new Array(parsedCart.length).fill(false));
+          } else {
+            setCartItems([]);
+            setSelectedItems([]);
+          }
+        } catch (err) {
+          console.error("Error loading cart:", err);
         }
-      } catch (err) {
-        console.error("Error loading cart:", err);
-      }
-    };
-    loadCart();
-  }, [])
-);
-
+      };
+      loadCart();
+    }, [])
+  );
 
   // Update quantity (increase/decrease)
   const updateQuantity = async (index, change) => {
@@ -100,12 +99,12 @@ const Cart = () => {
 
   // Calculate subtotal for selected items only
   const subtotal = cartItems.reduce((sum, item, idx) => {
-    const qty = Number(item.quantity) || 1; // ensure number
+    const qty = Number(item.quantity) || 1;
     if (selectedItems[idx]) return sum + (item.prod_unit_price || item.price || 0) * qty;
     return sum;
   }, 0);
 
-  const shippingFee = subtotal > 0 ? 50 : 0;
+
   const anySelected = selectedItems.some((s) => s);
 
   // Proceed to Checkout Screen
@@ -144,8 +143,8 @@ const Cart = () => {
       navigation.navigate("Checkoutlist", {
         items: itemsToBuy,
         subtotal,
-        shippingFee,
-        total: subtotal + shippingFee,
+       
+        total: subtotal
       });
     } catch (err) {
       console.error("Checkout error:", err);
@@ -171,7 +170,16 @@ const Cart = () => {
         edges={["top"]}
         style={[styles.header, { backgroundColor: theme.headerBg, borderColor: theme.border }]}
       >
-        <TouchableOpacity onPress={() => navigation.navigate("Home")} style={styles.backBtn}>
+        <TouchableOpacity
+          onPress={() => {
+            if (navigation.canGoBack()) {
+              navigation.goBack();
+            } else {
+              navigation.navigate("Home");
+            }
+          }}
+          style={styles.backBtn}
+        >
           <Ionicons name="arrow-back" size={24} color={theme.text} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: theme.text }]}>My Cart</Text>
@@ -185,7 +193,7 @@ const Cart = () => {
           </Text>
         ) : (
           cartItems.map((item, index) => {
-            const qty = Number(item.quantity) || 1; // ensure number
+            const qty = Number(item.quantity) || 1;
             return (
               <View
                 key={index}
@@ -260,9 +268,6 @@ const Cart = () => {
           <Text style={[styles.subtotalText, { color: theme.text }]}>
             Subtotal:{" "}
             <Text style={{ color: "red", fontWeight: "bold" }}>₱{subtotal.toFixed(2)}</Text>
-          </Text>
-          <Text style={[styles.shippingText, { color: theme.subText }]}>
-            Shipping Fee: <Text style={{ color: "red" }}>₱{shippingFee.toFixed(2)}</Text>
           </Text>
         </View>
 

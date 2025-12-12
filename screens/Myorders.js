@@ -1,21 +1,21 @@
-import React, { useEffect, useState, useContext, useRef } from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  Image,
-  StyleSheet,
-} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useNavigation } from "@react-navigation/native";
-import { ThemeContext } from "../contexts/ThemeContext";
-import { ENDPOINTS, API_URL } from "../config"; // Use your config
+import { useContext, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { API_URL, ENDPOINTS } from "../config";
+import { ThemeContext } from "../contexts/ThemeContext";
 
 const POLL_INTERVAL = 1500;
 
@@ -57,7 +57,7 @@ export default function MyOrders() {
   const navigation = useNavigation();
   const { darkMode } = useContext(ThemeContext);
   const theme = darkMode ? blackTheme : lightTheme;
-  const insets = useSafeAreaInsets(); // Safe area for adaptive footer
+  const insets = useSafeAreaInsets();
 
   const [orders, setOrders] = useState([]);
   const [products, setProducts] = useState([]);
@@ -65,10 +65,10 @@ export default function MyOrders() {
   const [refreshing, setRefreshing] = useState(false);
   const [expanded, setExpanded] = useState(null);
   const [user, setUser] = useState(null);
+
   const previousOrdersRef = useRef({});
 
-  const ordersUrl =
-    ENDPOINTS?.ORDERS || ENDPOINTS?.AUTH?.replace("/auth", "/orders");
+  const ordersUrl = ENDPOINTS?.ORDERS || ENDPOINTS?.AUTH?.replace("/auth", "/orders");
 
   const fetchProducts = async () => {
     try {
@@ -99,8 +99,7 @@ export default function MyOrders() {
     if (!silent) setLoading(true);
     try {
       const res = await fetch(`${ordersUrl}/user/${userId}`);
-      const text = await res.text();
-      let newOrders = JSON.parse(text);
+      let newOrders = await res.json();
       if (!Array.isArray(newOrders)) newOrders = [];
 
       newOrders.forEach((order) => {
@@ -109,10 +108,11 @@ export default function MyOrders() {
 
       setOrders(newOrders);
 
+      // ✅ Create notifications for status changes
       for (const order of newOrders) {
         const prevStatus = previousOrdersRef.current[order._id];
-        if (prevStatus && prevStatus !== order.status) {
-          await createLocalNotification(order);
+        if (prevStatus !== order.status) {
+          await createLocalNotification(order, userId);
         }
         previousOrdersRef.current[order._id] = order.status;
       }
@@ -123,19 +123,30 @@ export default function MyOrders() {
     }
   };
 
-  const createLocalNotification = async (order) => {
+  // ✅ Fixed: prevent duplicate notifications for same order + status
+  const createLocalNotification = async (order, userId) => {
     try {
+      if (!userId) return;
+
       const notif = {
-        _id: `${order._id}-${Date.now()}`,
-        orderId: order._id,
-        message: `Your order #${order._id} status changed to ${order.status}.`,
+        _id: `${order._id}-${order.status}`,
+        orderId: order._id || order.id,
+        message: `Your order #${order._id || order.id} status changed to ${order.status}.`,
         type: order.status.toLowerCase(),
         createdAt: new Date().toISOString(),
       };
-      const stored = await AsyncStorage.getItem("notifications");
+
+      const key = `notifications_${userId}`;
+      const stored = await AsyncStorage.getItem(key);
       const existing = stored ? JSON.parse(stored) : [];
-      existing.unshift(notif);
-      await AsyncStorage.setItem("notifications", JSON.stringify(existing));
+
+      const alreadyExists = existing.some(
+        (n) => n.orderId === notif.orderId && n.type === notif.type
+      );
+      if (!alreadyExists) {
+        existing.unshift(notif);
+        await AsyncStorage.setItem(key, JSON.stringify(existing));
+      }
     } catch (err) {
       console.error("Save notification error:", err);
     }
@@ -150,33 +161,41 @@ export default function MyOrders() {
 
   const cancelOrder = async (orderId) => {
     if (!user) return;
-    Alert.alert("Cancel Order", "Are you sure you want to cancel this order?", [
-      { text: "No" },
-      {
-        text: "Yes",
-        onPress: async () => {
-          try {
-            const res = await fetch(
-              `${ordersUrl}/${user.id}/${orderId}/cancel`,
-              { method: "PATCH" }
-            );
-            const data = await res.json();
-            if (data.success || res.ok) {
-              Alert.alert("Success", "Order cancelled successfully!");
-              fetchOrders(user.id);
-              await createLocalNotification({
-                _id: orderId,
-                status: "Cancelled",
-              });
-            } else {
-              Alert.alert("Error", data.message || "Failed to cancel");
+    const orderToCancel = orders.find((o) => (o._id || o.id) === orderId);
+    if (!orderToCancel) return;
+
+    Alert.alert(
+      "Cancel Order",
+      "Are you sure you want to cancel this order?",
+      [
+        { text: "No" },
+        {
+          text: "Yes",
+          onPress: async () => {
+            try {
+              const res = await fetch(
+                `${ordersUrl}/${user.id}/${orderId}/cancel`,
+                { method: "PATCH" }
+              );
+              const data = await res.json();
+              if (data.success || res.ok) {
+                Alert.alert("Success", "Order cancelled successfully!");
+                fetchOrders(user.id);
+
+                await createLocalNotification({
+                  ...orderToCancel,
+                  status: "Cancelled",
+                }, user.id);
+              } else {
+                Alert.alert("Error", data.message || "Failed to cancel");
+              }
+            } catch (err) {
+              console.error("Cancel order error:", err);
             }
-          } catch (err) {
-            console.error("Cancel order error:", err);
-          }
+          },
         },
-      },
-    ]);
+      ]
+    );
   };
 
   const getSafeImage = (item) =>
@@ -223,12 +242,8 @@ export default function MyOrders() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Header */}
       <View
-        style={[
-          styles.headerContainer,
-          { backgroundColor: theme.bg, borderColor: theme.border },
-        ]}
+        style={[styles.headerContainer, { backgroundColor: theme.bg, borderColor: theme.border }]}
       >
         <TouchableOpacity
           onPress={() => navigation.goBack()}
@@ -246,7 +261,6 @@ export default function MyOrders() {
         <View style={{ width: 34 }} />
       </View>
 
-      {/* Orders List */}
       <ScrollView
         contentContainerStyle={{ paddingBottom: 120 }}
         style={[styles.container, { backgroundColor: theme.bg }]}
@@ -278,10 +292,7 @@ export default function MyOrders() {
             return (
               <View
                 key={orderId}
-                style={[
-                  styles.orderCard,
-                  { backgroundColor: theme.card, borderColor: theme.border },
-                ]}
+                style={[styles.orderCard, { backgroundColor: theme.card, borderColor: theme.border }]}
               >
                 <View style={styles.orderHeader}>
                   <Text style={[styles.orderId, { color: theme.textPrimary }]}>
@@ -295,72 +306,38 @@ export default function MyOrders() {
                 </View>
 
                 <View style={styles.orderSummary}>
-                  <Text
-                    style={[styles.orderTotal, { color: theme.textPrimary }]}
-                  >
+                  <Text style={[styles.orderTotal, { color: theme.textPrimary }]}>
                     Total: ₱{order.total?.toFixed(2)}
                   </Text>
-                  <Text
-                    style={[styles.orderDate, { color: theme.textSecondary }]}
-                  >
-                    Date:{" "}
-                    {order.createdAt
-                      ? new Date(order.createdAt).toLocaleString()
-                      : "N/A"}
+                  <Text style={[styles.orderDate, { color: theme.textSecondary }]}>
+                    Date: {order.createdAt ? new Date(order.createdAt).toLocaleString() : "N/A"}
                   </Text>
                 </View>
 
                 <TouchableOpacity
                   onPress={() => setExpanded(isExpanded ? null : orderId)}
-                  style={[
-                    styles.expandButton,
-                    { backgroundColor: theme.expandBackground },
-                  ]}
+                  style={[styles.expandButton, { backgroundColor: theme.expandBackground }]}
                 >
-                  <Text
-                    style={[styles.expandButtonText, { color: theme.primary }]}
-                  >
+                  <Text style={[styles.expandButtonText, { color: theme.primary }]}>
                     {isExpanded ? "Hide Items ▲" : "View Items ▼"}
                   </Text>
                 </TouchableOpacity>
 
                 {isExpanded && (
-                  <View
-                    style={[
-                      styles.itemsContainer,
-                      {
-                        backgroundColor: theme.itemsBackground,
-                        borderColor: theme.border,
-                      },
-                    ]}
-                  >
+                  <View style={[styles.itemsContainer, { backgroundColor: theme.itemsBackground, borderColor: theme.border }]}>
                     {order.items?.map((item, idx) => (
                       <View
                         key={idx}
-                        style={[
-                          styles.itemRow,
-                          idx === order.items.length - 1 && { borderBottomWidth: 0 },
-                        ]}
+                        style={[styles.itemRow, idx === order.items.length - 1 && { borderBottomWidth: 0 }]}
                       >
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            flex: 1,
-                          }}
-                        >
+                        <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
                           <Image
                             source={getSafeImage(item)}
                             style={styles.itemImage}
                             resizeMode="cover"
                           />
                           <View style={{ marginLeft: 10, flex: 1 }}>
-                            <Text
-                              style={[
-                                styles.itemTitle,
-                                { color: theme.textPrimary },
-                              ]}
-                            >
+                            <Text style={[styles.itemTitle, { color: theme.textPrimary }]}>
                               {item.title || item.name || item.prod_desc}
                             </Text>
                             <Text style={{ color: theme.textSecondary }}>
@@ -387,7 +364,6 @@ export default function MyOrders() {
         )}
       </ScrollView>
 
-      {/* Adaptive Black Footer */}
       <View style={{ height: insets.bottom || 30, backgroundColor: "#000" }} />
     </View>
   );
@@ -433,3 +409,4 @@ const styles = StyleSheet.create({
   loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
   loadingText: { marginTop: 10, opacity: 0.7 },
 });
+  

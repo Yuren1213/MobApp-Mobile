@@ -33,7 +33,6 @@ export default function Bento() {
     border: darkMode ? "#333" : "#e5e5e7",
   };
 
-  // 🥡 Fetch Bento products
   const fetchBento = async () => {
     try {
       const res = await fetch(`${ENDPOINTS.PRODUCTS}/all`);
@@ -51,7 +50,6 @@ export default function Bento() {
     }
   };
 
-  // 🛒 Fetch Cart Count
   const fetchCartCount = async (userId) => {
     try {
       const res = await fetch(`${ENDPOINTS.CART}/${userId}`);
@@ -65,7 +63,6 @@ export default function Bento() {
     }
   };
 
-  // ➕ Add to Cart
   const addToCart = async (item) => {
     try {
       const storedUser = await AsyncStorage.getItem("user");
@@ -180,22 +177,30 @@ export default function Bento() {
                 },
               ]}
             >
-              {/* Image */}
-              <Image
-                source={
-                  item.image_url && typeof item.image_url === "string"
-                    ? { uri: item.image_url }
-                    : item.image && typeof item.image === "string"
-                    ? {
-                        uri: item.image.startsWith("http")
-                          ? item.image
-                          : `${ENDPOINTS.PRODUCTS}/image/${item._id}`,
-                      }
-                    : require("../assets/images/1.jpg")
+              {/* Image: navigate to Landing on click */}
+              <TouchableOpacity
+                onPress={() =>
+                  navigation.navigate("landing", {
+                    food: item,
+                  })
                 }
-                style={styles.cardImage}
-                resizeMode="cover"
-              />
+              >
+                <Image
+                  source={
+                    item.image_url && typeof item.image_url === "string"
+                      ? { uri: item.image_url }
+                      : item.image && typeof item.image === "string"
+                      ? {
+                          uri: item.image.startsWith("http")
+                            ? item.image
+                            : `${ENDPOINTS.PRODUCTS}/image/${item._id}`,
+                        }
+                      : require("../assets/images/1.jpg")
+                  }
+                  style={styles.cardImage}
+                  resizeMode="cover"
+                />
+              </TouchableOpacity>
 
               {/* Info */}
               <Text style={[styles.cardTitle, { color: theme.text }]}>
@@ -207,10 +212,12 @@ export default function Bento() {
 
               {/* Buttons */}
               <View style={styles.cardFooter}>
-                <TouchableOpacity onPress={() => {
+                <TouchableOpacity
+                  onPress={() => {
                     if (isFavorite(item._id)) removeFavorite(item._id);
                     else addFavorite(item);
-                  }}>
+                  }}
+                >
                   <Ionicons
                     name={isFavorite(item._id) ? "heart" : "heart-outline"}
                     size={24}

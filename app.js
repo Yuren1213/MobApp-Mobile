@@ -13,6 +13,7 @@ export default function App() {
       try {
         const storedUser = await AsyncStorage.getItem("user");
         const guestMode = await AsyncStorage.getItem("guest");
+        
 
         if (storedUser) {
           setInitialRoute("Home");

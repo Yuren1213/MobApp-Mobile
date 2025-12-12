@@ -58,19 +58,32 @@ export default function Foodtrays() {
       </View>
     );
 
+  const renderTray = ({ item }) => (
+    <TouchableOpacity
+      onPress={() => navigation.navigate("landing", { food: item })} // Navigate to Landing.js
+      style={[styles.card, { backgroundColor: theme.card, shadowColor: darkMode ? "#000" : "#ccc" }]}
+    >
+      <Image
+        source={{
+          uri: item.image_url || (item._id ? `${ENDPOINTS.PRODUCTS}/image/${item._id}` : ""),
+        }}
+        style={styles.cardImage}
+        resizeMode="cover"
+      />
+      <Text style={[styles.cardTitle, { color: theme.text }]}>
+        {String(item.prod_desc || "No Description")}
+      </Text>
+      <Text style={[styles.cardPrice, { color: "#ff4b7d" }]}>
+        ₱{String(item.prod_unit_price || "0")}
+      </Text>
+    </TouchableOpacity>
+  );
+
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       {/* Header */}
-      <View
-        style={[
-          styles.header,
-          { backgroundColor: theme.bg, borderBottomColor: theme.border },
-        ]}
-      >
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-        >
+      <View style={[styles.header, { backgroundColor: theme.bg, borderBottomColor: theme.border }]}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
           <Ionicons
             name={Platform.OS === "ios" ? "chevron-back" : "arrow-back"}
             size={26}
@@ -78,9 +91,7 @@ export default function Foodtrays() {
           />
         </TouchableOpacity>
 
-        <Text style={[styles.headerTitle, { color: theme.text }]}>
-          Party Trays 🎉
-        </Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Party Trays 🎉</Text>
         <View style={{ width: 30 }} />
       </View>
 
@@ -97,40 +108,8 @@ export default function Foodtrays() {
           keyExtractor={(item) => item._id}
           numColumns={2}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{
-            paddingBottom: 100,
-            paddingHorizontal: 10,
-            paddingTop: 10,
-          }}
-          renderItem={({ item }) => (
-            <View
-              style={[
-                styles.card,
-                {
-                  backgroundColor: theme.card,
-                  shadowColor: darkMode ? "#000" : "#ccc",
-                },
-              ]}
-            >
-              <Image
-                source={{
-                  uri:
-                    item.image_url ||
-                    (item._id
-                      ? `${ENDPOINTS.PRODUCTS}/image/${item._id}`
-                      : ""),
-                }}
-                style={styles.cardImage}
-                resizeMode="cover"
-              />
-              <Text style={[styles.cardTitle, { color: theme.text }]}>
-                {String(item.prod_desc || "No Description")}
-              </Text>
-              <Text style={[styles.cardPrice, { color: "#ff4b7d" }]}>
-                ₱{String(item.prod_unit_price || "0")}
-              </Text>
-            </View>
-          )}
+          contentContainerStyle={{ paddingBottom: 100, paddingHorizontal: 10, paddingTop: 10 }}
+          renderItem={renderTray}
         />
       )}
     </View>
@@ -149,12 +128,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0.6,
   },
   backButton: { marginRight: 12 },
-  headerTitle: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 22,
-    fontWeight: "700",
-  },
+  headerTitle: { flex: 1, textAlign: "center", fontSize: 22, fontWeight: "700" },
   card: {
     flex: 1,
     borderRadius: 14,
@@ -166,20 +140,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     elevation: 5,
   },
-  cardImage: {
-    width: 150,
-    height: 130,
-    borderRadius: 10,
-    marginBottom: 8,
-  },
-  cardTitle: {
-    fontSize: 14,
-    fontWeight: "600",
-    textAlign: "center",
-  },
-  cardPrice: {
-    fontSize: 13,
-    fontWeight: "bold",
-    marginTop: 2,
-  },
+  cardImage: { width: 150, height: 130, borderRadius: 10, marginBottom: 8 },
+  cardTitle: { fontSize: 14, fontWeight: "600", textAlign: "center" },
+  cardPrice: { fontSize: 13, fontWeight: "bold", marginTop: 2 },
 });

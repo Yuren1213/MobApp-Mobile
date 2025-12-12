@@ -17,10 +17,10 @@ import landing from "../screens/landing";
 import Login from "../screens/log-in";
 import Myorder from "../screens/Myorders";
 import Notifications from "../screens/Notifications";
-import Payment from "../screens/Payment";
 import ProductImageScreen from "../screens/ProductImageScreen";
 import Register from "../screens/register";
 import Settings from "../screens/Settings";
+import Terms from "../screens/Terms";
 
 const Stack = createNativeStackNavigator();
 
@@ -42,8 +42,7 @@ export default function Navigation({ initialRouteName }) {
           <Stack.Screen name="landing" component={landing} />
           <Stack.Screen name="Cart" component={Cart} />
           <Stack.Screen name="Checkoutlist" component={Checkoutlist} />
-          <Stack.Screen name="Myorders" component={Myorder} />
-          <Stack.Screen name="Payment" component={Payment} />
+          <Stack.Screen name="Myorders" component={Myorder} />        
           <Stack.Screen name="Help" component={Help} />
           <Stack.Screen name="Settings" component={Settings} />
           <Stack.Screen name="Forgotpassword" component={Forgotpassword} />
@@ -51,6 +50,7 @@ export default function Navigation({ initialRouteName }) {
           <Stack.Screen name="Notifications" component={Notifications} />
           <Stack.Screen name="ConnectionTestScreen" component={ConnectionTestScreen} />          
           <Stack.Screen name="Gamescreen" component={Gamescreen} />
+          <Stack.Screen name="Terms" component={Terms} />
         </Stack.Navigator>
       </NavigationContainer>
     </FavoritesProvider>

@@ -90,21 +90,18 @@ export default function Drinks() {
   }
 
   const renderItem = ({ item }) => (
-    <View style={styles.card}>
+    <TouchableOpacity
+      onPress={() => navigation.navigate("landing", { food: item })} // Navigate to Landing.js
+      style={styles.card}
+    >
       <LinearGradient
-        colors={
-          darkMode
-            ? ["#1f1f1f", "#2a2a2a"]
-            : ["#fff", "#ffeef8"]
-        }
+        colors={darkMode ? ["#1f1f1f", "#2a2a2a"] : ["#fff", "#ffeef8"]}
         style={styles.cardGradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
       >
         <Image
-          source={{
-            uri: item.image_url || `${ENDPOINTS.PRODUCTS}/image/${item._id}`,
-          }}
+          source={{ uri: item.image_url || `${ENDPOINTS.PRODUCTS}/image/${item._id}` }}
           style={styles.image}
           resizeMode="cover"
         />
@@ -113,22 +110,16 @@ export default function Drinks() {
           <Text style={[styles.price, { color: theme.accent }]}>₱{item.prod_unit_price}</Text>
         </View>
       </LinearGradient>
-    </View>
+    </TouchableOpacity>
   );
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
       {/* Header */}
       <View
-        style={[
-          styles.headerBar,
-          { borderBottomColor: darkMode ? "#333" : "#f3c1d5" },
-        ]}
+        style={[styles.headerBar, { borderBottomColor: darkMode ? "#333" : "#f3c1d5" }]}
       >
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={styles.backButton}
-        >
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
           <Ionicons
             name={Platform.OS === "ios" ? "chevron-back" : "arrow-back"}
             size={26}

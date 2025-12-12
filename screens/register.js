@@ -78,7 +78,7 @@ export default function Register() {
     }
 
     setError("");
-    setLoading(true); // ⬅️ Start loading
+    setLoading(true);
 
     try {
       const response = await fetch(`${ENDPOINTS.AUTH}/register`, {
@@ -99,7 +99,7 @@ export default function Register() {
       console.error("Signup Error:", err);
       setError("Failed to connect to server. Please check your internet connection.");
     } finally {
-      setLoading(false); // ⬅️ Stop loading
+      setLoading(false); 
     }
   };
 

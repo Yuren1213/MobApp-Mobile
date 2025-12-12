@@ -2,7 +2,7 @@ const PC_IP = "192.168.100.181";
 
 
 
-const RENDER_URL = "https://posbackend-1-o9uk.onrender.com";
+const RENDER_URL = "https://posbackend-3-r82w.onrender.com";
 const RENDER_API_URL = `${RENDER_URL}:/api`;
 
 

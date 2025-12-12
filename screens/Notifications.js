@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useNavigation } from "@react-navigation/native";
-import { useContext, useEffect, useState } from "react";
+import React, { useContext, useEffect, useState, useRef } from "react";
 import {
   ActivityIndicator,
   LayoutAnimation,
@@ -12,6 +12,10 @@ import {
   TouchableOpacity,
   UIManager,
   View,
+  Alert,
+  Animated,
+  Vibration,
+  RefreshControl,
 } from "react-native";
 import { ThemeContext } from "../contexts/ThemeContext";
 
@@ -26,6 +30,8 @@ export default function Notifications() {
   const navigation = useNavigation();
   const { darkMode } = useContext(ThemeContext);
 
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+
   const theme = {
     bg: darkMode ? "#0B0B0B" : "#FAFAFA",
     card: darkMode ? "#1C1C1E" : "#FFFFFF",
@@ -36,46 +42,44 @@ export default function Notifications() {
     border: darkMode ? "#2C2C2E" : "#E5E5E5",
   };
 
-  const [fullList, setFullList] = useState([]);
+  const [notifications, setNotifications] = useState([]);
   const [visibleList, setVisibleList] = useState([]);
   const [loading, setLoading] = useState(true);
-
+  const [refreshing, setRefreshing] = useState(false);
   const PAGE_SIZE = 10;
+  const [userId, setUserId] = useState(null);
 
   useEffect(() => {
-    loadNotifications();
+    const loadUser = async () => {
+      const userData = await AsyncStorage.getItem("user");
+      if (userData) {
+        const parsedUser = JSON.parse(userData);
+        setUserId(parsedUser.id);
+        await loadNotifications(parsedUser.id);
+      } else {
+        setLoading(false);
+      }
+    };
+    loadUser();
   }, []);
 
-  // Fix order numbers in notification messages
-  const formatNotificationText = (notif) => {
-    const orderNumber =
-      notif.orderId || notif.order_id || notif.order || notif.id || null;
-    let message = notif.message || "";
-
-    if (orderNumber) {
-      message = message.replace(/#undefined/gi, `#${orderNumber}`);
-      message = message.replace(/#null/gi, `#${orderNumber}`);
-      if (!message.includes(`#${orderNumber}`)) {
-        message = `Order #${orderNumber}: ${message}`;
-      }
-    }
-    return message.trim();
-  };
-
-  const loadNotifications = async () => {
+  const loadNotifications = async (uid) => {
     try {
       setLoading(true);
-      const stored = await AsyncStorage.getItem("notifications");
+      const stored = await AsyncStorage.getItem(`notifications_${uid}`);
       const data = stored ? JSON.parse(stored) : [];
 
-      // Fix messages with correct order #
-      const fixed = data.map((n) => ({
+      const cleaned = data.map((n, idx) => ({
         ...n,
-        message: formatNotificationText(n),
+        type: (n.type || "Unknown").toLowerCase(),
+        message: n.message || `Order #${n.orderId || "N/A"} status updated.`,
+        _uniqueKey: `${n._id || n.orderId || "notif"}-${
+          n.type || "unknown"
+        }-${idx}`,
       }));
 
-      setFullList(fixed);
-      setVisibleList(fixed.slice(0, PAGE_SIZE));
+      setNotifications(cleaned);
+      setVisibleList(cleaned.slice(0, PAGE_SIZE));
     } catch (err) {
       console.error("Error loading notifications:", err);
     } finally {
@@ -83,14 +87,39 @@ export default function Notifications() {
     }
   };
 
-  const loadMore = () => {
-    if (visibleList.length >= fullList.length) return;
+  const triggerFade = () => {
+    Animated.sequence([
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 150,
+        useNativeDriver: true,
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 1,
+        duration: 300,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  };
 
-    const next = fullList.slice(
+  const refreshNotifications = async () => {
+    if (!userId) return;
+    setRefreshing(true);
+    await loadNotifications(userId);
+    triggerFade();
+    setRefreshing(false);
+  };
+
+  const handlePullStart = () => {
+    Vibration.vibrate(5);
+  };
+
+  const loadMore = () => {
+    if (visibleList.length >= notifications.length) return;
+    const next = notifications.slice(
       visibleList.length,
       visibleList.length + PAGE_SIZE
     );
-
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setVisibleList([...visibleList, ...next]);
   };
@@ -102,43 +131,32 @@ export default function Notifications() {
         text: "Yes",
         onPress: async () => {
           LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-          await AsyncStorage.removeItem("notifications");
-          setFullList([]);
+          await AsyncStorage.removeItem(`notifications_${userId}`);
+          setNotifications([]);
           setVisibleList([]);
         },
       },
     ]);
   };
 
-  const deleteNotification = async (id) => {
-    try {
-      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-
-      const updated = fullList.filter((notif) => notif._id !== id);
-
-      setFullList(updated);
-      setVisibleList(
-        updated.slice(0, Math.max(visibleList.length - 1, PAGE_SIZE))
-      );
-
-      await AsyncStorage.setItem("notifications", JSON.stringify(updated));
-    } catch (err) {
-      console.error("Error deleting notification:", err);
-    }
+  const getStatusColor = (status) => {
+    if (!status) return theme.subText;
+    const s = status.toLowerCase();
+    if (s === "pending") return "#FACC15"; // Yellow
+    if (s === "completed") return "#4ADE80"; // Green
+    if (s === "cancelled" || s === "cancel") return "#F87171"; // Red
+    return theme.subText;
   };
 
-  const getStatusColor = (type) => {
-    switch (type) {
-      case "completed":
-        return "#4ADE80";
-      case "pending":
-        return "#FACC15";
-      case "cancelled":
-        return "#F87171";
-      default:
-        return theme.subText;
-    }
-  };
+  const groupByDate = (list = []) =>
+    list.reduce((g, n) => {
+      const d = n.createdAt ? new Date(n.createdAt).toDateString() : "Unknown";
+      g[d] = g[d] || [];
+      g[d].push(n);
+      return g;
+    }, {});
+
+  const grouped = groupByDate(visibleList);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
@@ -160,7 +178,7 @@ export default function Notifications() {
           Notifications
         </Text>
 
-        {fullList.length > 0 ? (
+        {notifications.length > 0 ? (
           <TouchableOpacity onPress={clearNotifications} style={styles.clearBtn}>
             <Ionicons name="trash-outline" size={22} color={theme.danger} />
           </TouchableOpacity>
@@ -168,6 +186,34 @@ export default function Notifications() {
           <View style={{ width: 22 }} />
         )}
       </View>
+
+      {/* Color Legend */}
+      {visibleList.length > 0 && (
+        <View style={styles.legendContainer}>
+          <View style={styles.legendItem}>
+            <View
+              style={[styles.legendDot, { backgroundColor: "#F87171" }]}
+            />
+            <Text style={[styles.legendText, { color: theme.text }]}>
+              Cancelled
+            </Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View
+              style={[styles.legendDot, { backgroundColor: "#FACC15" }]}
+            />
+            <Text style={[styles.legendText, { color: theme.text }]}>Pending</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View
+              style={[styles.legendDot, { backgroundColor: "#4ADE80" }]}
+            />
+            <Text style={[styles.legendText, { color: theme.text }]}>
+              Completed
+            </Text>
+          </View>
+        </View>
+      )}
 
       {loading ? (
         <View style={styles.loadingContainer}>
@@ -192,6 +238,16 @@ export default function Notifications() {
           style={styles.scroll}
           showsVerticalScrollIndicator
           contentContainerStyle={{ paddingBottom: 50 }}
+          onScrollBeginDrag={handlePullStart}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={refreshNotifications}
+              tintColor="transparent"
+              colors={["transparent"]}
+              progressBackgroundColor="transparent"
+            />
+          }
           onMomentumScrollEnd={(e) => {
             const { layoutMeasurement, contentOffset, contentSize } =
               e.nativeEvent;
@@ -201,65 +257,82 @@ export default function Notifications() {
             if (isBottom) loadMore();
           }}
         >
-          {visibleList.map((notif, index) => (
-            <View
-              key={notif._id || index}
-              style={[
-                styles.notificationCard,
-                {
-                  backgroundColor: theme.card,
-                  borderColor: theme.border,
-                  shadowColor: darkMode ? "#000" : "#999",
-                },
-              ]}
-            >
-              <View style={styles.notifHeader}>
-                <View style={styles.iconTextContainer}>
+          {Object.entries(grouped).map(([date, notifs]) => (
+            <View key={date} style={{ marginBottom: 18 }}>
+              <Text
+                style={{
+                  color: theme.primary,
+                  fontSize: 16,
+                  fontWeight: "700",
+                  marginBottom: 8,
+                }}
+              >
+                {date}
+              </Text>
+
+              {notifs.map((notif) => (
+                <Animated.View
+                  key={notif._uniqueKey}
+                  style={{ opacity: fadeAnim }}
+                >
                   <View
                     style={[
-                      styles.iconCircle,
-                      { backgroundColor: getStatusColor(notif.type) + "33" },
+                      styles.notificationCard,
+                      {
+                        backgroundColor: theme.card,
+                        borderColor: theme.border,
+                        shadowColor: darkMode ? "#000" : "#999",
+                      },
                     ]}
                   >
-                    <Ionicons
-                      name="notifications-outline"
-                      size={20}
-                      color={getStatusColor(notif.type)}
-                    />
+                    <View style={styles.notifHeader}>
+                      <View style={{ flexDirection: "row", flex: 1 }}>
+                        <View
+                          style={[
+                            styles.iconCircle,
+                            {
+                              backgroundColor: getStatusColor(notif.type) + "33",
+                              marginTop: 2,
+                            },
+                          ]}
+                        >
+                          <Ionicons
+                            name="notifications-outline"
+                            size={20}
+                            color={getStatusColor(notif.type)}
+                          />
+                        </View>
+
+                        <Text style={[styles.messageText, { color: theme.text }]}>
+                          {notif.message}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {notif.type && notif.type !== "Unknown" && (
+                      <Text
+                        style={{
+                          color: getStatusColor(notif.type),
+                          fontSize: 13,
+                          fontWeight: "600",
+                          marginTop: 6,
+                        }}
+                      >
+                        {notif.type.charAt(0).toUpperCase() +
+                          notif.type.slice(1)}
+                      </Text>
+                    )}
+
+                    <Text style={[styles.dateText, { color: theme.subText }]}>
+                      {notif.createdAt
+                        ? new Date(notif.createdAt).toLocaleString()
+                        : ""}
+                    </Text>
                   </View>
-
-                  <Text style={[styles.message, { color: theme.text }]}>
-                    {formatNotificationText(notif)}
-                  </Text>
-                </View>
-
-                <TouchableOpacity
-                  onPress={() => deleteNotification(notif._id)}
-                >
-                  <Ionicons
-                    name="close-circle"
-                    size={22}
-                    color={theme.subText}
-                  />
-                </TouchableOpacity>
-              </View>
-
-              <Text style={[styles.date, { color: theme.subText }]}>
-                {new Date(notif.createdAt).toLocaleString()}
-              </Text>
+                </Animated.View>
+              ))}
             </View>
           ))}
-
-          {visibleList.length < fullList.length && (
-            <View style={{ padding: 15, alignItems: "center" }}>
-              <ActivityIndicator size="small" color={theme.primary} />
-              <Text
-                style={{ marginTop: 6, color: theme.subText, fontSize: 13 }}
-              >
-                Loading more...
-              </Text>
-            </View>
-          )}
         </ScrollView>
       )}
     </View>
@@ -280,7 +353,26 @@ const styles = StyleSheet.create({
   backButton: { padding: 4 },
   headerTitle: { fontSize: 22, fontWeight: "700", letterSpacing: 0.3 },
   clearBtn: { padding: 4 },
-  scroll: { paddingHorizontal: 16, paddingTop: 16 },
+  legendContainer: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    marginBottom: 4,
+  },
+  legendItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginLeft: 12,
+  },
+  legendDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    marginRight: 4,
+  },
+  legendText: { fontSize: 13 },
+  scroll: { paddingHorizontal: 16, paddingTop: 8 },
   notificationCard: {
     borderWidth: 1,
     borderRadius: 16,
@@ -293,13 +385,8 @@ const styles = StyleSheet.create({
   },
   notifHeader: {
     flexDirection: "row",
-    alignItems: "center",
     justifyContent: "space-between",
-  },
-  iconTextContainer: {
-    flexDirection: "row",
     alignItems: "center",
-    flex: 1,
   },
   iconCircle: {
     width: 36,
@@ -308,10 +395,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  message: { flex: 1, marginLeft: 10, fontSize: 15.5, lineHeight: 20 },
-  date: { fontSize: 12.5, marginTop: 6, fontWeight: "400" },
-  emptyContainer: { flex: 1, alignItems: "center", justifyContent: "center" },
-  emptyText: { marginTop: 10, fontSize: 16, fontWeight: "500" },
-  loadingContainer: { flex: 1, alignItems: "center", justifyContent: "center" },
-  loadingText: { marginTop: 8, fontSize: 14 },
+  messageText: { flex: 1, marginLeft: 10, fontSize: 15.5, lineHeight: 20 },
+  dateText: { fontSize: 12.5, marginTop: 6 },
+  loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
+  loadingText: { marginTop: 10, opacity: 0.7 },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    marginTop: 80,
+  },
+  emptyText: { fontSize: 16, marginTop: 10, opacity: 0.7 },
 });
