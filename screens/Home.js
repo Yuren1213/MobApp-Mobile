@@ -818,5 +818,6 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     fontSize: 14,
     textAlign: "center",
+    
   },
 });

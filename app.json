@@ -1,18 +1,22 @@
 {
   "expo": {
-    "name": "mobapp",
-    "slug": "mobapp",
+    "name": "CantinaMNL",
+    "slug": "CantinaMNL",
     "version": "1.0.0",
     "orientation": "portrait",
     "scheme": "mobapp",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.anonymous.mobapp",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/1.jpg",
+        "foregroundImage": "./assets/images/cantinalogo.jpg",
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
@@ -42,7 +46,7 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "78df8ae6-a24e-4077-8cf8-5960c6ea1dba"
+        "projectId": "5319749f-b85e-4dc3-ad58-b7722afeb576"
       }
     }
   }

@@ -210,25 +210,7 @@ export default function Bento() {
                 ₱{item.prod_unit_price}
               </Text>
 
-              {/* Buttons */}
-              <View style={styles.cardFooter}>
-                <TouchableOpacity
-                  onPress={() => {
-                    if (isFavorite(item._id)) removeFavorite(item._id);
-                    else addFavorite(item);
-                  }}
-                >
-                  <Ionicons
-                    name={isFavorite(item._id) ? "heart" : "heart-outline"}
-                    size={24}
-                    color="red"
-                  />
-                </TouchableOpacity>
-
-                <TouchableOpacity onPress={() => addToCart(item)}>
-                  <Ionicons name="add-circle" size={28} color={theme.text} />
-                </TouchableOpacity>
-              </View>
+            
             </View>
           )}
         />
